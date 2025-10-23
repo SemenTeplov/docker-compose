@@ -1,0 +1,95 @@
+services:
+  config:
+    image: openjdk:23
+    container_name: config
+    working_dir: /config
+    volumes:
+      - ./target/config-0.0.1-SNAPSHOT.jar:/config/config-0.0.1-SNAPSHOT.jar
+    ports:
+      - "8888:8888"
+    command: ["java", "-jar", "config-0.0.1-SNAPSHOT.jar"]
+
+    gateway:
+    image: openjdk:23
+    container_name: gateway
+    working_dir: /gateway
+    volumes:
+      - ./target/gateway-0.0.1-SNAPSHOT.jar:/gateway/gateway-0.0.1-SNAPSHOT.jar
+    ports:
+      - "8222:8222"
+    dependens_on:
+      - config
+    command: ["java", "-jar", "gateway-0.0.1-SNAPSHOT.jar"]
+
+  discovery:
+    image: openjdk:23
+    container_name: discovery
+    working_dir: /discovery
+    volumes:
+      - ./target/discovery-0.0.1-SNAPSHOT.jar:/discovery/discovery-0.0.1-SNAPSHOT.jar
+    ports:
+      - "8761:8761"
+    dependens_on:
+      - config
+      - gateway
+    command: ["java", "-jar", "discovery-0.0.1-SNAPSHOT.jar"]
+
+  ASTON_Hibernate_CRUD:
+    image: openjdk:23
+    container_name: crud
+    working_dir: /crud
+    volumes:
+      - ./target/crud-0.0.1-SNAPSHOT.jar:/crud/crud-0.0.1-SNAPSHOT.jar
+    ports:
+      - "8081:8081"
+    enviropment:
+      - CRUD_DATASOURCE_URL=jdbc:postgresql://localhost:5432/db_crud
+      - CRUD_DATASOURCE_USERNAME=postgres
+      - CRUD_DATASOURCE_PASSWORD=1234
+      - KAFKA_KEY_SERIALIZER=org.apache.kafka.common.serialization.IntegerSerializer
+      - KAFKA_VALUE_SERIALIZER=org.apache.kafka.common.serialization.StringSerializer
+    dependens_on:
+      - config
+      - gateway
+      - db
+      - kafka
+    command: ["java", "-jar", "crud-0.0.1-SNAPSHOT.jar"]
+
+  notification-service:
+    image: openjdk:23
+    container_name: email
+    working_dir: /email
+    volumes:
+      - ./target/email-0.0.1-SNAPSHOT.jar:/email/email-0.0.1-SNAPSHOT.jar
+    ports:
+      - "8082:8082"
+    enviropment:
+      - KAFKA_KEY_DESERIALIZER=org.apache.kafka.common.deserialization.IntegerDeserializer
+      - KAFKA_VALUE_DESERIALIZER=org.apache.kafka.common.deserialization.StringDeserializer
+    dependens_on:
+      - config
+      - gateway
+      - kafka
+    command: ["java", "-jar", "email-0.0.1-SNAPSHOT.jar"]
+
+  db:
+    image: postgresql:17
+    container_name: db
+    ports:
+      - "5432:5432"
+    enviropment:
+      - POSTGRESQL_ROOT_PASSWORD=1234
+      - POSTGRESQL_DATBASE=db_crud
+    volumes:
+      - db_crud:/var/lib/postgresql
+    
+  kafka:
+    image: kafka:3
+    container_name: kafka
+    ports:
+      - "9092:9092"
+    enviropment:
+      - KAFKA_GROUP_ID=user-created-events
+    volumes:
+      - kafka:/kafka
+      
